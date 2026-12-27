@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A Christmas night together</title>
+<meta name="claude:search" content="An interactive, romantic Christmas night scene with a couple on a bench watching the sky beside a lit tree. Press the button or tap the sky to launch fireworks, and turn on soft carol music.">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:#0a1033;font-family:Georgia,serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:manipulation}
+h1{position:fixed;top:calc(9vh + env(safe-area-inset-top,0px));left:0;right:0;margin:0;padding:0 8px;text-align:center;pointer-events:none;
+ font:700 clamp(2.2rem,7.5vw,5.8rem)/1.15 'Cinzel Decorative',Georgia,serif;color:#fff3cf;animation:glow 3s ease-in-out infinite}
+h1 span{display:inline-block;white-space:nowrap;margin:0 .18em}
+@keyframes glow{0%,100%{text-shadow:0 0 8px #ffd873,0 0 22px #ff9d4d}50%{text-shadow:0 0 14px #fff0b0,0 0 44px #ff5f7e,0 0 70px #ff5f7e}}
+button{position:fixed;cursor:pointer;color:#fff;border:1px solid #ffdc8a;border-radius:99px;font-family:Georgia,serif}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#fire{left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);white-space:nowrap;padding:15px 24px;font-size:clamp(.82rem,3.6vw,1.1rem);font-weight:bold;background:linear-gradient(90deg,#b3123f,#e0475f,#b3123f);box-shadow:0 0 24px #ff5f7eaa}
+#fire:active{transform:translateX(-50%) scale(.95)}
+#music{top:calc(10px + env(safe-area-inset-top,0px));right:10px;padding:9px 14px;background:#141c4fcc}
+@media(prefers-reduced-motion:reduce){h1{animation:none;text-shadow:0 0 18px #ffb45e}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="A couple on a bench watching the night sky beside a Christmas tree"></canvas>
+<h1><span>MERRY</span> <span>CHRISTMAS!</span><span style="display:block;white-space:normal;margin:10px 12px 0;font:italic clamp(1.15rem,4.2vw,2rem)/1.4 Georgia,serif;color:#ffe1ec" id="q">Pwede ba ikaw ang maging pasko ko? ❤️</span><span id="ans" style="display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:12px;pointer-events:auto"><button id="yes" style="position:static;padding:11px 26px;font-size:1rem;background:#c2185b">Oo 💖</button><button id="maybe" style="position:static;padding:11px 18px;font-size:1rem;background:#141c4fdd">Pag-iisipan ko 🙈</button></span></h1>
+<div style="position:fixed;left:12px;top:calc(18px + env(safe-area-inset-top,0px));font:italic 13px Georgia,serif;color:#ffe6f0;text-shadow:0 0 8px #ff5f7e,0 0 16px #ffd166;pointer-events:none">✨ pagaura ✨</div>
+<button id="music" aria-pressed="false">🔇 Play music</button>
+<button id="fire">🎆 CLICK HERE FOR FIREWORKS 🎆</button>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const R=Math.random,TAU=Math.PI*2,COL=['#ff4d6d','#ffd166','#4cc9f0','#80ff72','#c77dff','#ff9e40','#ffffff'];
+const pick=()=>COL[R()*COL.length|0];
+let W,H,stars=[],snow=[],rockets=[],sparks=[],flash=0,flashC='#fff';
+function size(){
+ const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);
+ stars=Array.from({length:Math.min(220,W*H/4500|0)},()=>[R()*W,R()*H*.75,R()*1.4+.3,R()*TAU]);
+ snow=Array.from({length:still?0:Math.min(110,W/9|0)},()=>[R()*W,R()*H,R()*2+.7,R()*TAU]);
+}
+addEventListener('resize',size);size();
+
+function dot(px,py,r,col,blur){x.fillStyle=col;x.shadowColor=col;x.shadowBlur=blur||0;x.beginPath();x.arc(px,py,r,0,TAU);x.fill();x.shadowBlur=0}
+function poly(col,p){x.fillStyle=col;x.beginPath();p.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.fill()}
+function line(col,w,p){x.strokeStyle=col;x.lineWidth=w;x.lineCap='round';x.lineJoin='round';x.beginPath();x.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=4)x.quadraticCurveTo(p[i],p[i+1],p[i+2],p[i+3]);x.stroke()}
+const blink=(t,i)=>still?1:.35+.65*Math.abs(Math.sin(t*2+i*1.7));
+
+function sky(t){
+ const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#050a24');g.addColorStop(.6,'#18205c');g.addColorStop(1,'#5a3a7a');
+ x.fillStyle=g;x.fillRect(0,0,W,H);
+ stars.forEach(s=>{x.globalAlpha=still?.8:.4+.6*Math.abs(Math.sin(t+s[3]));dot(s[0],s[1],s[2],'#fff')});x.globalAlpha=1;
+ const r=Math.min(W,H)*.075,mx=W*.82,my=H*.34;
+ const h=x.createRadialGradient(mx,my,r*.8,mx,my,r*4);h.addColorStop(0,'#fff2c066');h.addColorStop(1,'#fff2c000');
+ x.fillStyle=h;x.fillRect(0,0,W,H);dot(mx,my,r,'#fff6d5',30);
+ [[-.3,-.2,.2],[.35,.15,.14],[-.1,.45,.11]].forEach(m=>dot(mx+m[0]*r,my+m[1]*r,m[2]*r,'#e8dbb0'));
+}
+
+function hills(){
+ poly('#27305f',[[0,H],[0,H*.72],[W*.2,H*.64],[W*.42,H*.74],[W*.7,H*.66],[W,H*.73],[W,H]]);
+ const g=x.createLinearGradient(0,H-200,0,H);g.addColorStop(0,'#c9d4f5');g.addColorStop(1,'#39467f');
+ x.fillStyle=g;x.beginPath();x.moveTo(0,H);x.lineTo(0,H-105);x.quadraticCurveTo(W*.3,H-85,W*.5,H-115);x.quadraticCurveTo(W*.7,H-165,W,H-110);x.lineTo(W,H);x.fill();
+}
+
+function tree(t){
+ const h=Math.min(H*.5,W*.8),cx=Math.max(W*.2,h*.3+6),base=H-85,w=h*.62;
+ x.fillStyle='#4a2c1d';x.fillRect(cx-h*.04,base-h*.12,h*.08,h*.14);
+ for(let i=0;i<4;i++){
+  const by=base-h*(.1+i*.19),tw=w*(1-i*.19)/2,top=by-h*(.34-i*.015);
+  poly(['#0d4a35','#11573e','#146447','#187150'][i],[[cx,top],[cx+tw,by],[cx+tw*.5,by-h*.025],[cx,by+h*.015],[cx-tw*.5,by-h*.025],[cx-tw,by]]);
+  line(i%2?'#ffd166':'#e63950',Math.max(3,h*.012),[cx-tw*.65,by-h*.1,cx,by-h*.01,cx+tw*.75,by-h*.04]);
+  for(let j=0;j<7;j++){const u=j/6*2-1;x.globalAlpha=blink(t,i*7+j);dot(cx+u*tw*.85,by-h*.035-(1-u*u)*h*.01+(j%2)*h*.012,h*.008,COL[(i+j)%6],14)}
+  x.globalAlpha=1;
+  [-.4,.35].forEach((u,k)=>{const ox=cx+u*tw,oy=by-h*(.11+k*.02),or=h*.022;dot(ox,oy,or,COL[(i*2+k)%5],12);dot(ox-or*.3,oy-or*.3,or*.25,'#fff')});
+ }
+ const sy=base-h*.99,p=[];for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,r=h*(i%2?.028:.068);p.push([cx+Math.cos(a)*r,sy+Math.sin(a)*r])}
+ x.shadowColor='#ffd85a';x.shadowBlur=25+10*Math.sin(t*3);poly('#ffe27a',p);x.shadowBlur=0;
+ [[-.22,'#e63950'],[.17,'#3b82f6'],[.3,'#2faa6a']].forEach(([o,col],i)=>{const s=h*.085,gx=cx+o*h-s/2,gy=base-s+8+i*3;x.fillStyle=col;x.fillRect(gx,gy,s,s);x.fillStyle='#ffe08a';x.fillRect(gx+s*.42,gy,s*.16,s);dot(gx+s*.38,gy,s*.12,'#ffe08a');dot(gx+s*.62,gy,s*.12,'#ffe08a')});
+}
+
+function couple(){
+ const u=Math.min(W/420,H/600,1.4);
+ x.save();x.translate(Math.min(W*.68,W-88*u),H-122);x.scale(u,u);
+ const ink='#0c0f2b';
+ x.shadowColor='#ffd9a0';x.shadowBlur=9;
+ // man
+ poly(ink,[[-50,-4],[-46,-55],[-32,-68],[-16,-68],[-5,-54],[-3,-4]]);
+ dot(-24,-83,15,ink,9);dot(-24,-89,13,'#181334');
+ // woman, leaning toward him
+ poly('#401538',[[2,-4],[5,-48],[12,-61],[28,-60],[39,-45],[45,-4]]);
+ dot(15,-73,13.5,'#2a1023',9);
+ poly('#2a1023',[[3,-76],[27,-77],[33,-42],[18,-50],[5,-48]]);
+ x.shadowBlur=0;
+ line('#e63950',7,[-36,-66,-24,-60,-10,-66]);line('#e63950',5,[-13,-64,-8,-52,-12,-40]);
+ // bench, then joined hands in front of its backrest
+ x.fillStyle='#6b3d29';[-38,-22,-2].forEach(y=>x.fillRect(-80,y,160,9));
+ x.fillStyle='#3e2318';[-72,66].forEach(px=>x.fillRect(px,-42,7,72));
+ line(ink,8,[-44,-45,-36,-16,-4,-12]);line('#401538',7,[38,-42,30,-16,4,-12]);
+ dot(-3,-12,4.5,'#f0b99a');dot(3,-12,4.2,'#ffd0b5');
+ x.font='18px serif';x.textAlign='center';x.fillStyle='#ff7b93';x.shadowColor='#ff5f7e';x.shadowBlur=12;x.fillText('♥',-4,-108);
+ x.restore();
+}
+
+function lights(t){
+ const n=Math.max(3,Math.round(W/260)),s=W/n;
+ for(let i=0;i<n;i++){
+  line('#1d3b2c',2,[i*s,4,i*s+s/2,58,(i+1)*s,4]);
+  for(let j=1;j<9;j++){const k=j/9;x.globalAlpha=blink(t,i*9+j);dot(i*s+k*s,4+108*k*(1-k)+6,4.5,COL[(i+j)%6],16)}
+ }
+ x.globalAlpha=1;
+}
+
+function launch(n){
+ for(let i=0;i<n;i++)setTimeout(()=>{
+  const tx=W*(.12+R()*.76),ty=H*(.14+R()*.34);
+  rockets.push({x:tx+(R()-.5)*80,y:H-120,tx,ty,col:pick()});
+ },i*220);
+}
+function boom(r){
+ const n=W<600?70:120,v=Math.min(W,H)/150+1.5,ring=R()<.3,col2=R()<.5?pick():r.col;
+ for(let i=0;i<n;i++){const a=i/n*TAU+R()*.1,s=ring?v:v*Math.sqrt(R());
+  let vx=Math.cos(a)*s,vy=Math.sin(a)*s;
+  if(r.heart){vx=16*Math.sin(a)**3*v/15;vy=-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))*v/15}
+  sparks.push({x:r.x,y:r.y,vx,vy,life:1,fade:.008+R()*.009,col:i%3?r.col:col2})}
+ flash=.14;flashC=r.col;chime(90,.35,.08,'sawtooth');
+}
+function fireworks(k){
+ x.globalCompositeOperation='lighter';
+ rockets=rockets.filter(r=>{
+  const dy=(r.ty-r.y)*.045*k;r.x+=(r.tx-r.x)*.04*k;r.y+=dy;
+  line(r.col,2,[r.x,r.y,r.x,r.y+10,r.x,r.y+22]);dot(r.x,r.y,3,'#fff',12);
+  if(r.y-r.ty<6){boom(r);return false}return true;
+ });
+ sparks=sparks.filter(p=>{
+  p.vx*=Math.pow(.975,k);p.vy=p.vy*Math.pow(.975,k)+.045*k;p.x+=p.vx*k;p.y+=p.vy*k;p.life-=p.fade*k;
+  if(p.life<=0)return false;
+  x.globalAlpha=p.life;line(p.col,2.2,[p.x,p.y,p.x-p.vx*3,p.y-p.vy*3,p.x-p.vx*6,p.y-p.vy*6]);
+  if(R()<.3)dot(p.x,p.y,R()*2+.5,'#fff');
+  return true;
+ });
+ x.globalAlpha=flash;x.fillStyle=flashC;x.fillRect(0,0,W,H);flash=Math.max(0,flash-.006*k);
+ x.globalAlpha=1;x.globalCompositeOperation='source-over';
+}
+
+// Audio: Silent Night (Gruber, 1818), synthesized as a soft music box
+let ac,bus,on=false,timer,i=0,beat=0;
+function audio(){
+ ac=new(window.AudioContext||window.webkitAudioContext)();bus=ac.createGain();bus.connect(ac.destination);
+ const d=ac.createDelay(),fb=ac.createGain(),lp=ac.createBiquadFilter();d.delayTime.value=.33;fb.gain.value=.38;lp.frequency.value=2400;
+ bus.connect(d);d.connect(lp).connect(fb).connect(d);lp.connect(ac.destination);
+}
+const hz=m=>440*Math.pow(2,(m-69)/12),CH={C:[48,55,64],F:[41,57,65],G:[43,53,62]},bars='CCCCGGCCFFCCFFCCGGCCCGCC';
+function chime(f,dur,vol,type,att){
+ if(!on)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;
+ o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(vol,n+(att||.02));g.gain.exponentialRampToValueAtTime(.0001,n+dur);
+ o.connect(g).connect(bus);o.start(n);o.stop(n+dur);
+}
+const A=[67,1.5,69,.5,67,1,64,3];
+const song=[...A,...A,74,2,74,1,71,3,72,2,72,1,67,3,69,2,69,1,72,1.5,71,.5,69,1,...A,69,2,69,1,72,1.5,71,.5,69,1,...A,74,2,74,1,77,1.5,74,.5,71,1,72,3,76,3,72,1,67,1,64,1,67,1.5,65,.5,62,1,60,6];
+// Synthesized choir-like voice singing "ah"
+function sing(f,dur){
+ const n=ac.currentTime,o=ac.createOscillator(),v=ac.createOscillator(),vg=ac.createGain(),g=ac.createGain();
+ o.type='sawtooth';o.frequency.value=f;v.frequency.value=5.4;vg.gain.setValueAtTime(0,n);vg.gain.linearRampToValueAtTime(f*.012,n+.45);
+ v.connect(vg).connect(o.frequency);
+ g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(.22,n+.14);g.gain.setValueAtTime(.22,n+Math.max(.15,dur-.08));g.gain.linearRampToValueAtTime(0,n+dur+.18);
+ [[750,6],[1150,8],[2700,10]].forEach(([hzF,q],j)=>{const p=ac.createBiquadFilter(),a=ac.createGain();p.type='bandpass';p.frequency.value=hzF;p.Q.value=q;a.gain.value=[1,.6,.2][j];o.connect(p).connect(a).connect(g)});
+ g.connect(bus);o.start(n);v.start(n);o.stop(n+dur+.2);v.stop(n+dur+.2);
+}
+function play(){
+ const b=song[i+1],f=hz(song[i]),s=.58;
+ sing(f,b*s);chime(f,b*s+1.4,.06);chime(f*2,1.1,.035);chime(f*3.01,.5,.012);
+ if(beat%3===0){const ch=CH[bars[beat/3%24]];ch.forEach(m=>chime(hz(m),3*s+.8,.028,'triangle',.3));[0,1,2].forEach(k=>setTimeout(()=>chime(hz(ch[k]+24),.9,.022),k*s*1000))}
+ beat=(beat+b)%72;i=(i+2)%song.length;timer=setTimeout(play,b*s*1000);
+}
+const mb=document.getElementById('music');
+mb.onclick=()=>{
+ on=!on;clearTimeout(timer);
+ if(on){if(!ac)audio();bus.gain.value=1;ac.resume();play()}
+ else bus.gain.value=0;
+ mb.textContent=on?'🔊 Mute music':'🔇 Play music';mb.setAttribute('aria-pressed',on);
+};
+document.getElementById('fire').onclick=()=>launch(5);
+const q=document.getElementById('q'),yes=document.getElementById('yes');
+yes.onclick=()=>{
+ q.textContent='Yehey! Merry Christmas sa atin! 💖';document.getElementById('ans').style.display='none';
+ for(let j=0;j<9;j++)setTimeout(()=>{const tx=W*(.18+R()*.64),ty=H*(.2+R()*.3);rockets.push({x:tx,y:H-120,tx,ty,col:['#ff4d6d','#ff8fab','#ffd166'][j%3],heart:true})},j*350);
+};
+document.getElementById('maybe').onclick=()=>{q.textContent='Sige, maghihintay ako… 🥺';yes.textContent='Oo na 💖'};
+c.addEventListener('pointerdown',e=>rockets.push({x:e.clientX,y:H-120,tx:e.clientX,ty:Math.min(e.clientY,H*.65),col:pick()}));
+
+let last=0;
+function frame(ms){
+ const t=ms/1000,k=Math.min(3,(ms-last)/16.7)||1;last=ms;
+ sky(t);fireworks(k);hills();tree(t);couple();lights(t);
+ snow.forEach(s=>{s[1]=(s[1]+s[2]*.35*k)%H;x.globalAlpha=.75;dot((s[0]+Math.sin(t+s[3])*18+W)%W,s[1],s[2],'#fff')});x.globalAlpha=1;
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setTimeout(()=>launch(3),900);
+</script>
+</body>
+</html>
